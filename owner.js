@@ -7,6 +7,9 @@ const KIND_LABEL = { pdf: "PDF", image: "IMG", docx: "DOCX", doc: "DOC" };
 // must NEVER be deleted when an order finishes.
 const bucketOf = (f) => (f && f.catalog_id ? "catalog" : "prints");
 const uploadPaths = (files) => (files || []).filter((f) => f.path && !f.catalog_id).map((f) => f.path);
+// catalog documents are PDFs but their stored name has no extension — add .pdf so
+// the downloaded file opens correctly
+const catName = (f) => (f.catalog_id && !/\.[a-z0-9]{2,4}$/i.test(f.name) ? f.name + ".pdf" : f.name);
 const DAY = 864e5;
 const CLEANUP_AFTER_DAYS = 2;
 const READY_KEEP_DAYS = 7;   // printed but never collected: files kept 7 days, then removed (the order itself stays)
@@ -273,7 +276,7 @@ async function directUrls(o) {
 // Word → downloads straight away
 async function fileUrl(o, i) {
   const f = o.files[i];
-  const name = `${o.token}_${i + 1}_${f.name}`.replace(/[\\/:*?"<>|]+/g, "_");
+  const name = `${o.token}_${i + 1}_${catName(f)}`.replace(/[\\/:*?"<>|]+/g, "_");
   const bkt = bucketOf(f);
   if (f.kind === "doc" || f.kind === "docx") return signedUrl(bkt, f.path, name);
   if (f.kind === "image") {
@@ -759,7 +762,7 @@ async function onGridClick(e) {
   if (act === "adjust") return openAdjust(o);
   if (act === "dl") {
     const i = +btn.dataset.i, f = o.files[i];
-    const name = `${o.token}_${i + 1}_${f.name}`.replace(/[\\/:*?"<>|]+/g, "_");
+    const name = `${o.token}_${i + 1}_${catName(f)}`.replace(/[\\/:*?"<>|]+/g, "_");
     try {
       const url = await signedUrl(bucketOf(f), f.path, name); // server sends it as a download
       const a = document.createElement("a");
