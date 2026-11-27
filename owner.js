@@ -588,7 +588,7 @@ function cardHTML(o) {
       : f.pages_source === "estimate" ? `<small class="warn">⚠ Word page count estimated — check</small>`
       : f.pages_source === "word" ? `<small class="muted">Word's own page count</small>` : "";
     return `<div class="ofile">
-      <span class="ficon ${isCat ? "lib" : esc(f.kind)}">${isCat ? "LIB" : (KIND_LABEL[f.kind] || "FILE")}</span>
+      <span class="ficon ${isCat ? "pdf" : esc(f.kind)}">${isCat ? "PDF" : (KIND_LABEL[f.kind] || "FILE")}</span>
       <div class="meta"><div title="${esc(f.name)}">${esc(f.name)}</div>
         <small>${f.range ? `<b class="range-tag">PRINT ONLY pages ${esc(f.range)}</b><br>` : ""}<b>${f.pages}p × ${f.copies}</b> · ${f.color ? "<b>COLOUR</b>" : "B/W"} · ${f.double ? "2-side" : "1-side"} · ${rupees(f.price)}</small>${flag ? "<br>" + flag : ""}</div>
       ${o.files_deleted ? `<small class="muted">deleted</small>` : `<span class="fbtns"><button class="btn small primary" data-act="dl" data-i="${i}">⬇ Download</button><button class="btn small" data-act="open" data-i="${i}" title="View / print">👁</button></span>`}
