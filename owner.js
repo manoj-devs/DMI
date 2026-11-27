@@ -1,4 +1,4 @@
-// ================= KG Print — owner dashboard =================
+// ================= Anil Xerox — DMI — owner dashboard =================
 const { sb, $, $$, esc, rupees, rupeesExact, STATUS, toast, fmtTime, fmtDay, todayIST } = KG;
 
 const KIND_LABEL = { pdf: "PDF", image: "IMG", docx: "DOCX", doc: "DOC" };
@@ -382,7 +382,7 @@ function exportCsv() {
   const a = document.createElement("a");
   const from = $("#sumFrom").value, to = $("#sumTo").value;
   a.href = URL.createObjectURL(blob);
-  a.download = `kg-print_${from === to ? from : from + "_to_" + to}.csv`;
+  a.download = `anil-xerox-dmi_${from === to ? from : from + "_to_" + to}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   toast("Excel file downloaded", "ok");

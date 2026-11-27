@@ -1,4 +1,4 @@
-// ================= KG Print — print job window =================
+// ================= Anil Xerox — DMI — print job window =================
 // Opened from the owner dashboard after "Payment received".
 // Shows how to print each file and downloads them all.
 const { sb, $, esc, rupeesExact, STATUS, toast, fmtTime, fmtDay } = KG;

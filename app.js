@@ -1,4 +1,4 @@
-// ================= KG Print — student page =================
+// ================= Anil Xerox — DMI — student page =================
 const { sb, $, $$, esc, rupees, rupeesExact, linePrice, STATUS, toast, fmtTime, fmtDay } = KG;
 
 const KINDS = {
@@ -664,7 +664,7 @@ function upiLink(total) {
     pn: settings.payee_name,
     am: total.toFixed(2),
     cu: "INR",
-    tn: "KG Print order",
+    tn: "Anil Xerox DMI order",
   });
   // keep the @ in the UPI ID unencoded — some UPI apps are picky
   return `upi://pay?pa=${settings.upi_id}&${params.toString().replace(/\+/g, "%20")}`;
@@ -693,7 +693,7 @@ function qrImageDataUrl() {
 
 function saveQr() {
   const url = qrImageDataUrl();
-  const name = `kg-print-pay-${orderTotal().toFixed(2)}.png`;
+  const name = `anil-xerox-dmi-pay-${orderTotal().toFixed(2)}.png`;
   startPaying();
   // iPhone: a download goes to the Files app, but UPI apps pick QR codes from Photos.
   // So show the QR image to press-and-hold → "Save to Photos" (or share → Save Image).
