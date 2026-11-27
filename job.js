@@ -73,7 +73,7 @@ function render() {
 
   $("#jFiles").innerHTML = order.files.map((f, i) => `
     <div class="job-file" data-i="${i}">
-      <span class="ficon ${f.catalog_id ? "lib" : esc(f.kind)}">${f.catalog_id ? "LIB" : (KIND_LABEL[f.kind] || "FILE")}</span>
+      <span class="ficon ${f.catalog_id ? "pdf" : esc(f.kind)}">${f.catalog_id ? "PDF" : (KIND_LABEL[f.kind] || "FILE")}</span>
       <div>
         <div class="name">${i + 1}. ${esc(f.name)}${f.catalog_id ? ` <small class="muted">📚 library${f.year || f.subject ? ` · ${esc([f.year, f.subject].filter(Boolean).join(" · "))}` : ""}</small>` : ""}</div>
         <div class="print-spec">
