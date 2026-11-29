@@ -237,8 +237,9 @@ function render() {
   // prefill details (remembered on this device)
   const saved = JSON.parse(localStorageGet("kg_details") || "{}");
   $("#fName").value = saved.name || meta.full_name || "";
-  $("#fPhone").value = saved.phone || "";
-  $("#fFlat").value = saved.flat || "";
+  $("#fReg").value = saved.reg || "";
+  $("#fDept").value = saved.dept || "";
+  $("#fYear").value = saved.year || "";
 
   checkBlocked();
   loadMyOrders();
@@ -273,11 +274,6 @@ function wireStaticEvents() {
   list.addEventListener("change", (e) => { if (e.target.dataset && e.target.dataset.f === "pages") renderItems(); });
   list.addEventListener("click", onItemClick);
 
-  $("#fPhone").addEventListener("input", (e) => {
-    let d = e.target.value.replace(/\D/g, "");
-    if (d.length > 10 && (d.startsWith("91") || d.startsWith("0"))) d = d.slice(-10); // +91 / 0 prefix
-    e.target.value = d.slice(0, 10);
-  });
   $("#fUtr").addEventListener("input", (e) => {
     e.target.dataset.auto = "0"; // the student typed it themselves
     e.target.value = e.target.value.replace(/\D/g, "").slice(0, 12);
@@ -1005,15 +1001,17 @@ async function submitOrder(e) {
   if (!st.open) return fail("Shop is closed right now.");
 
   const name = $("#fName").value.trim();
-  const phone = $("#fPhone").value.trim();
-  const flat = $("#fFlat").value.trim();
+  const regNo = $("#fReg").value.trim();
+  const dept = $("#fDept").value.trim();
+  const year = $("#fYear").value;
   const utr = $("#fUtr").value.trim();
   const shot = shotFile;
   const notes = $("#fNotes").value.trim();
 
   if (name.length < 2) return fail("Enter your name", "#fName");
-  if (!/^[6-9]\d{9}$/.test(phone)) return fail("Enter a valid 10-digit phone number", "#fPhone");
-  if (!flat) return fail("Enter your flat / room number", "#fFlat");
+  if (!regNo) return fail("Enter your register number", "#fReg");
+  if (!dept) return fail("Enter your department", "#fDept");
+  if (!year) return fail("Select your year", "#fYear");
   const nPick = window.DocsPick ? DocsPick.count() : 0;
   if (!items.length && !nPick) return fail("Add at least one file, or choose a document from the college library");
   if (items.length + nPick > 20) return fail("One order can have at most 20 items. Please split into two orders.");
@@ -1027,7 +1025,7 @@ async function submitOrder(e) {
   if (!shot.type.startsWith("image/")) return fail("Screenshot must be an image", "#fShot");
   if (shot.size > MAX_SHOT) return fail("Screenshot is too big (max 8 MB)", "#fShot");
 
-  localStorageSet("kg_details", JSON.stringify({ name, phone, flat }));
+  localStorageSet("kg_details", JSON.stringify({ name, reg: regNo, dept, year }));
   KG.unlockAudio();
 
   if (blocked) return fail("Your account is blocked because of fake payments. Please talk to the shop owner.");
@@ -1131,7 +1129,7 @@ async function submitOrder(e) {
 
     setBusy("Getting your token…");
     const { data: order, error: insErr } = await sb.from("orders").insert({
-      student_name: name, phone, flat, files, notes, utr: utrToSave,
+      student_name: name, reg_no: regNo, dept, year, files, notes, utr: utrToSave,
       ...(payKey ? { pay_key: payKey } : {}),
       screenshot_path: shotPath, screenshot_sha256: sha,
       paise: getPaise(), student_check: studentCheck,

@@ -167,10 +167,10 @@ async function keepAwake() {
 
 function alertNew(o) {
   KG.chime(3);
-  KG.notify(`New order ${o.token} · ${rupeesExact(o.total)}`, `${o.student_name} (${o.flat}) · ${o.files.length} file(s)`, true);
+  KG.notify(`New order ${o.token} · ${rupeesExact(o.total)}`, `${o.student_name} (${o.reg_no}) · ${o.files.length} file(s)`, true);
   KG.flashTitle(`🔔 New ${o.token}!`);
   $("#newToken").textContent = o.token;
-  $("#newInfo").innerHTML = `<b>${esc(o.student_name)}</b> · ${esc(o.flat)}<br>${o.files.length} file(s) · <b>${rupeesExact(o.total)}</b>`;
+  $("#newInfo").innerHTML = `<b>${esc(o.student_name)}</b> · ${esc(o.reg_no)}<br>${o.files.length} file(s) · <b>${rupeesExact(o.total)}</b>`;
   $("#newModal").hidden = false;
   if (!alertsOn) toast("New order! Tap 'Turn on alerts' to hear a sound next time.", "warn", 8000);
 }
@@ -283,7 +283,7 @@ async function fileUrl(o, i) {
     const [view, dl] = await Promise.all([signedUrl(bkt, f.path), signedUrl(bkt, f.path, name)]);
     const info = `${f.name} · file ${i + 1} of ${o.files.length} · ${f.range ? `PAGES ${f.range} · ` : ""}${f.pages}p × ${f.copies} · ${f.color ? "COLOUR" : "B/W"} · ${f.double ? "both sides" : "single side"}`;
     const hash = new URLSearchParams({ u: view, d: dl, t: o.token, n: f.name, i: info }).toString();
-    return new URL("img.html?v=20261129e", location.href).href + "#" + hash;
+    return new URL("img.html?v=20261129f", location.href).href + "#" + hash;
   }
   return signedUrl(bkt, f.path);
 }
@@ -397,7 +397,7 @@ function csvCell(v) {
 }
 function exportCsv() {
   if (!sumRows.length) return toast("No orders in this period", "warn");
-  const head = ["Date", "Token", "Time", "Student", "Flat", "Phone", "Email", "Status", "Files", "B/W pages", "Colour pages", "Paid (Rs)", "Corrected total (Rs)", "Extra(+)/Refund(-) (Rs)", "Final amount (Rs)", "UTR", "Notes", "Reject reason"];
+  const head = ["Date", "Token", "Time", "Student", "Reg No", "Dept", "Year", "Email", "Status", "Files", "B/W pages", "Colour pages", "Paid (Rs)", "Corrected total (Rs)", "Extra(+)/Refund(-) (Rs)", "Final amount (Rs)", "UTR", "Notes", "Reject reason"];
   const lines = [head.map(csvCell).join(",")];
   for (const o of sumRows) {
     let bw = 0, colour = 0;
@@ -407,7 +407,7 @@ function exportCsv() {
     }).join(" | ");
     const diff = o.adjusted_total != null ? Math.round((Number(o.adjusted_total) - Number(o.total)) * 100) / 100 : "";
     lines.push([
-      o.token_day, o.token, fmtTime(o.created_at), o.student_name, o.flat, o.phone, o.email, STATUS[o.status] || o.status,
+      o.token_day, o.token, fmtTime(o.created_at), o.student_name, o.reg_no, o.dept, o.year, o.email, STATUS[o.status] || o.status,
       fileText, bw, colour, Number(o.total).toFixed(2), o.adjusted_total != null ? Number(o.adjusted_total).toFixed(2) : "",
       diff === "" ? "" : diff.toFixed(2), paidAmount(o).toFixed(2), o.utr ? `'${o.utr}` : "", o.notes || "", o.reject_reason || "",
     ].map(csvCell).join(","));
@@ -603,7 +603,7 @@ function render() {
     ? orders.filter((o) => o.status === "collected" || o.status === "rejected").sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
     : orders.filter((o) => o.status === tab);
   if (query) {
-    list = list.filter((o) => [o.token, o.student_name, o.flat, o.utr, o.phone, o.email].join(" ").toLowerCase().includes(query));
+    list = list.filter((o) => [o.token, o.student_name, o.reg_no, o.dept, o.year, o.utr, o.email].join(" ").toLowerCase().includes(query));
   }
 
   const grid = $("#orderGrid");
@@ -637,7 +637,7 @@ function cardHTML(o) {
   const actions = {
     payment_review: `${o.files.length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${o.files.length} docs</button><button class="btn" data-act="zip">🗜 Folder (ZIP)</button>` : ""}<button class="btn ok" data-act="verify">✓ Payment received</button><button class="btn bad" data-act="reject">✕ Reject</button>`,
     queued: `${o.files.length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${o.files.length} docs</button><button class="btn" data-act="zip">🗜 Folder (ZIP)</button>` : ""}<button class="btn primary" data-act="ready">🖨 Printed — mark ready</button><button class="btn small ghost" data-act="back">↺</button>`,
-    ready: `<button class="btn dark" data-act="collected">✓ Collected</button>${o.files.length > 1 && !o.files_deleted ? `<button class="btn small" data-act="job" title="Open all documents">📂</button><button class="btn small" data-act="zip" title="Download all as a folder (ZIP)">🗜</button>` : ""}<a class="btn small" href="${waLink(o)}" target="_blank" rel="noopener">WhatsApp</a><button class="btn small ghost" data-act="back">↺</button>`,
+    ready: `<button class="btn dark" data-act="collected">✓ Collected</button>${o.files.length > 1 && !o.files_deleted ? `<button class="btn small" data-act="job" title="Open all documents">📂</button><button class="btn small" data-act="zip" title="Download all as a folder (ZIP)">🗜</button>` : ""}<button class="btn small ghost" data-act="back">↺</button>`,
     collected: `<button class="btn small ghost" data-act="back">↺ Move back</button>`,
     rejected: `<button class="btn small ghost" data-act="back">↺ Move back to verify</button>`,
   }[o.status];
@@ -647,7 +647,7 @@ function cardHTML(o) {
       <div class="otoken"><b>${esc(o.token)}</b><small>${o.token_day === today ? fmtTime(o.created_at) : fmtDay(o.token_day)}</small></div>
       <div class="who">
         <b>${esc(o.student_name)}</b><br>
-        <small>Flat <b>${esc(o.flat)}</b> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></small><br>
+        <small>Reg <b>${esc(o.reg_no)}</b> · ${esc(o.dept)} · ${esc(o.year)}</small><br>
         <span class="badge st-${o.status}">${STATUS[o.status]}</span>${o.fake ? `<span class="badge fake">FAKE</span>` : ""}${o.bank_verified ? `<span class="badge bank" title="${esc(o.bank_note || "")}">🏦 Bank confirmed</span>` : ""}
       </div>
       <div class="amt">${rupeesExact(o.total)}<br><small class="muted" style="font:400 12px Inter">${pages} pages</small></div>
