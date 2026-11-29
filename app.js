@@ -635,8 +635,21 @@ function baseTotal() {
   const picks = window.DocsPick ? DocsPick.total() : 0;
   return Math.round((files + picks + bindTotal()) * 100) / 100;
 }
+// paise part of the order (0–99), e.g. ₹64.50 → 50
+function printCents() {
+  const b = baseTotal();
+  return Math.round((b - Math.floor(b)) * 100);
+}
+// The amount to pay = whole rupees of the order + a unique paise tail, kept
+// INSIDE the same rupee (never adds a whole rupee) and never below the order.
+function effectivePaise() {
+  const seed = getPaise();                 // stored random 1–99
+  const lo = Math.max(1, printCents());    // tail can't be less than what the order already has
+  const span = 100 - lo;                   // values lo..99
+  return span <= 0 ? lo : lo + ((seed - 1) % span);
+}
 function orderTotal() {
-  return Math.round((baseTotal() + getPaise() / 100) * 100) / 100;
+  return Math.round((Math.floor(baseTotal()) + effectivePaise() / 100) * 100) / 100;
 }
 
 function updateTotals() {
@@ -666,7 +679,6 @@ function updateTotals() {
   if (!show) return;
 
   const total = orderTotal();
-  const paise = getPaise();
   $("#totalAmt").textContent = rupeesExact(total);
   $("#manualAmt").textContent = rupeesExact(total);
   $("#manualAmt2").textContent = rupeesExact(total);
@@ -677,7 +689,7 @@ function updateTotals() {
   let bindStr = "";
   if (bd.soft > 0) bindStr += ` + <b>Soft binding ${rupees(bd.soft)}</b>`;
   if (bd.spiral > 0) bindStr += ` + <b>Spiral binding ${rupees(bd.spiral)}</b>`;
-  $("#paiseNote").innerHTML = `Prints ${rupees(printsOnly)}${bindStr} + <b>${paise} paise</b> payment ID. Pay <b>exactly ${rupeesExact(total)}</b> — the paise help the shop find your payment instantly.`;
+  $("#paiseNote").innerHTML = `Order ${rupees(printsOnly)}${bindStr}. Pay <b>exactly ${rupeesExact(total)}</b> — the few extra paise make your payment unique so the shop finds it instantly.`;
   showShotStatus();
 
   const upi = upiLink(total);
@@ -1132,7 +1144,7 @@ async function submitOrder(e) {
       student_name: name, reg_no: regNo, dept, year, files, notes, utr: utrToSave,
       ...(payKey ? { pay_key: payKey } : {}),
       screenshot_path: shotPath, screenshot_sha256: sha,
-      paise: getPaise(), student_check: studentCheck,
+      paise: effectivePaise(), student_check: studentCheck,
       shot_taken_at: shot.lastModified ? new Date(shot.lastModified).toISOString() : null,
     }).select().single();
     if (insErr) throw insErr;
