@@ -283,7 +283,7 @@ async function fileUrl(o, i) {
     const [view, dl] = await Promise.all([signedUrl(bkt, f.path), signedUrl(bkt, f.path, name)]);
     const info = `${f.name} · file ${i + 1} of ${o.files.length} · ${f.range ? `PAGES ${f.range} · ` : ""}${f.pages}p × ${f.copies} · ${f.color ? "COLOUR" : "B/W"} · ${f.double ? "both sides" : "single side"}`;
     const hash = new URLSearchParams({ u: view, d: dl, t: o.token, n: f.name, i: info }).toString();
-    return new URL("img.html?v=20261129d", location.href).href + "#" + hash;
+    return new URL("img.html?v=20261129e", location.href).href + "#" + hash;
   }
   return signedUrl(bkt, f.path);
 }
@@ -303,6 +303,40 @@ function showPopupHelp(blocked, total) {
 function openAllDocs(o) {
   if (o.files_deleted) return toast("Files of this order were already deleted.", "warn");
   loadDocWindows(o, openDocWindows(o));
+}
+
+// Download every file of an order as ONE zip, inside a folder named by the token
+// (e.g. DMI-8.zip → extracts to a DMI-8 folder with all the files in it).
+async function zipAllDocs(o, btn) {
+  if (o.files_deleted) return toast("Files of this order were already deleted.", "warn");
+  if (!window.JSZip) return toast("Still loading — try again in a second.", "warn");
+  const label = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "Zipping…"; }
+  try {
+    const zip = new JSZip();
+    const folder = (o.token || "order").replace(/[\\/:*?"<>|\s]+/g, "_");
+    for (let i = 0; i < o.files.length; i++) {
+      const f = o.files[i];
+      if (btn) btn.textContent = `Zipping ${i + 1}/${o.files.length}…`;
+      const url = await signedUrl(bucketOf(f), f.path);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${f.name}: ${res.status}`);
+      const ext = f.catalog_id && !/\.[a-z0-9]{2,4}$/i.test(f.name) ? ".pdf" : "";
+      const inner = `${i + 1}_${f.name}${ext}`.replace(/[\\/:*?"<>|]+/g, "_");
+      zip.file(`${folder}/${inner}`, await res.blob());
+    }
+    const blob = await zip.generateAsync({ type: "blob" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${folder}.zip`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(`${folder}.zip downloaded — extract it for the ${folder} folder`, "ok", 5000);
+  } catch (err) {
+    toast("Couldn't make the ZIP: " + (err.message || err), "error", 6000);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
 }
 
 // ---------------- daily summary + Excel export ----------------
@@ -601,9 +635,9 @@ function cardHTML(o) {
   }).join("");
 
   const actions = {
-    payment_review: `${o.files.length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${o.files.length} docs</button>` : ""}<button class="btn ok" data-act="verify">✓ Payment received</button><button class="btn bad" data-act="reject">✕ Reject</button>`,
-    queued: `${o.files.length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${o.files.length} docs</button>` : ""}<button class="btn primary" data-act="ready">🖨 Printed — mark ready</button><button class="btn small ghost" data-act="back">↺</button>`,
-    ready: `<button class="btn dark" data-act="collected">✓ Collected</button>${o.files.length > 1 && !o.files_deleted ? `<button class="btn small" data-act="job" title="Open all documents">📂</button>` : ""}<a class="btn small" href="${waLink(o)}" target="_blank" rel="noopener">WhatsApp</a><button class="btn small ghost" data-act="back">↺</button>`,
+    payment_review: `${o.files.length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${o.files.length} docs</button><button class="btn" data-act="zip">🗜 Folder (ZIP)</button>` : ""}<button class="btn ok" data-act="verify">✓ Payment received</button><button class="btn bad" data-act="reject">✕ Reject</button>`,
+    queued: `${o.files.length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${o.files.length} docs</button><button class="btn" data-act="zip">🗜 Folder (ZIP)</button>` : ""}<button class="btn primary" data-act="ready">🖨 Printed — mark ready</button><button class="btn small ghost" data-act="back">↺</button>`,
+    ready: `<button class="btn dark" data-act="collected">✓ Collected</button>${o.files.length > 1 && !o.files_deleted ? `<button class="btn small" data-act="job" title="Open all documents">📂</button><button class="btn small" data-act="zip" title="Download all as a folder (ZIP)">🗜</button>` : ""}<a class="btn small" href="${waLink(o)}" target="_blank" rel="noopener">WhatsApp</a><button class="btn small ghost" data-act="back">↺</button>`,
     collected: `<button class="btn small ghost" data-act="back">↺ Move back</button>`,
     rejected: `<button class="btn small ghost" data-act="back">↺ Move back to verify</button>`,
   }[o.status];
@@ -796,6 +830,7 @@ async function onGridClick(e) {
 
   if (act === "verify") return openVerify(o);
   if (act === "job") return openAllDocs(o);
+  if (act === "zip") return zipAllDocs(o, btn);
 
   if (act === "reject") return openReject(o);
   if (act === "ready") return setStatus(o, { status: "ready" }, `${o.token} is ready — student notified`);
