@@ -143,18 +143,22 @@ async function downloadZip() {
   btn.disabled = true;
   try {
     const zip = new JSZip();
+    // put everything inside a folder named by the order token, e.g. DMI-8/
+    const folder = (order.token || "order").replace(/[\\/:*?"<>|\s]+/g, "_");
     for (let i = 0; i < order.files.length; i++) {
       btn.innerHTML = `<span class="spinner"></span> ${i + 1} / ${order.files.length}`;
       const f = order.files[i];
       const res = await fetch(await signed(f));
       if (!res.ok) throw new Error(`${f.name}: ${res.status}`);
-      zip.file(fileName(f, i), await res.blob());
+      const ext = f.catalog_id && !/\.[a-z0-9]{2,4}$/i.test(f.name) ? ".pdf" : "";
+      const inner = `${i + 1}_${f.name}${ext}`.replace(/[\\/:*?"<>|]+/g, "_");
+      zip.file(`${folder}/${inner}`, await res.blob());
     }
     btn.innerHTML = `<span class="spinner"></span> zipping…`;
     const blob = await zip.generateAsync({ type: "blob" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${order.token}_${order.student_name}.zip`.replace(/[\\/:*?"<>|\s]+/g, "_");
+    a.download = `${folder}.zip`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -164,7 +168,7 @@ async function downloadZip() {
     toast("ZIP failed: " + e.message, "error", 7000);
   } finally {
     btn.disabled = false;
-    btn.textContent = "🗜 Download as ZIP";
+    btn.textContent = "🗜 Download all as folder (ZIP)";
   }
 }
 
