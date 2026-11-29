@@ -38,21 +38,26 @@
     document.title = (p.get("t") || "") + " · " + (p.get("n") || "Photo");
     // Save the photo directly (works the same on every browser)
     const fileName = ((p.get("t") || "KG") + "_" + (p.get("n") || "photo.jpg")).replace(/[\\/:*?"<>|]+/g, "_");
-    document.getElementById("dl").addEventListener("click", async (e) => {
-      e.preventDefault();
-      const btn = e.currentTarget;
-      btn.textContent = "Saving…";
+    let saved = false;
+    async function doSave(btn) {
+      if (saved) return;
+      if (btn) btn.textContent = "Saving…";
       try {
         const blob = await (await fetch(p.get("u"))).blob();
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = fileName;
         document.body.appendChild(a); a.click(); a.remove();
-        btn.textContent = "✓ Downloaded";
+        saved = true;
+        if (btn) btn.textContent = "✓ Downloaded";
       } catch (err) {
         location.href = p.get("d") || p.get("u"); // fallback: let the server send it
       }
-    });
+    }
+    document.getElementById("dl").addEventListener("click", (e) => { e.preventDefault(); doSave(e.currentTarget); });
+    // Auto-save as soon as the photo tab opens, so opening all documents saves
+    // every image at once (no need to click Download on each tab).
+    window.addEventListener("load", () => doSave(document.getElementById("dl")));
   </script>
 </body>
 </html>
