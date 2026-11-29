@@ -368,7 +368,7 @@ function addFiles(fileList) {
     const it = {
       id: crypto.randomUUID(), file, name: file.name, kind,
       pages: 1, total: 1, range: "", rangeMode: "all", rangeErr: "", pagesSource: kind === "image" ? "auto" : "manual",
-      copies: 1, color: kind === "image", double: false,
+      copies: 1, color: kind === "image", double: false, bind: false,
       loading: true,
     };
     items.push(it);
@@ -554,6 +554,13 @@ function renderItems() {
           ${it.color ? `<small class="muted" style="display:block;font-size:11px;margin-top:2px">Colour is 1-side only</small>` : ""}</div>
         <div class="fprice" data-price></div>
       </div>
+      ${settings && settings.bind_price > 0 && !it.loading ? `<div class="bind-row">
+        <span class="range-label">Soft binding</span>
+        <div class="seg" data-f="bind">
+          <button type="button" data-v="0" class="${!it.bind ? "on" : ""}">No</button>
+          <button type="button" data-v="1" class="${it.bind ? "on" : ""}">Yes · +${rupees(settings.bind_price)}/copy</button>
+        </div>
+      </div>` : ""}
       ${it.kind === "image" || it.loading ? "" : `<div class="range-row">
         <span class="range-label">Print</span>
         <div class="seg" data-f="rangeMode">
@@ -605,11 +612,18 @@ function onItemClick(e) {
   }
 }
 
+function boundCopies() {
+  return items.filter((i) => i.bind).reduce((s, i) => s + i.copies, 0);
+}
+function bindTotal() {
+  if (!settings || !(settings.bind_price > 0)) return 0;
+  return Math.round(boundCopies() * Number(settings.bind_price) * 100) / 100;
+}
 function baseTotal() {
   if (!settings) return 0;
   const files = items.reduce((sum, it) => sum + linePrice(settings, it), 0);
   const picks = window.DocsPick ? DocsPick.total() : 0;
-  return Math.round((files + picks) * 100) / 100;
+  return Math.round((files + picks + bindTotal()) * 100) / 100;
 }
 function orderTotal() {
   return Math.round((baseTotal() + getPaise() / 100) * 100) / 100;
@@ -647,7 +661,10 @@ function updateTotals() {
   $("#manualAmt").textContent = rupeesExact(total);
   $("#manualAmt2").textContent = rupeesExact(total);
   $("#upiIdText").textContent = settings.upi_id;
-  $("#paiseNote").innerHTML = `Prints ${rupees(baseTotal())} + <b>${paise} paise</b> payment ID. Pay <b>exactly ${rupeesExact(total)}</b> — the paise help the shop find your payment instantly.`;
+  const bt = bindTotal();
+  const printsOnly = Math.round((baseTotal() - bt) * 100) / 100;
+  const bindLine = bt > 0 ? ` + <b>Soft binding ${rupees(bt)}</b> (${rupees(settings.bind_price)} × ${boundCopies()} ${boundCopies() > 1 ? "copies" : "copy"})` : "";
+  $("#paiseNote").innerHTML = `Prints ${rupees(printsOnly)}${bindLine} + <b>${paise} paise</b> payment ID. Pay <b>exactly ${rupeesExact(total)}</b> — the paise help the shop find your payment instantly.`;
   showShotStatus();
 
   const upi = upiLink(total);
@@ -1079,6 +1096,7 @@ async function submitOrder(e) {
         pages: it.pages, pages_source: it.pagesSource, pages_counted: it.minPages || null,
         total_pages: it.total, range: it.kind !== "image" && it.rangeMode === "custom" ? it.range.replace(/\s+/g, "").replace(/,/g, ", ") : null,
         copies: it.copies, color: it.color, double: it.double && !it.color,
+        bind: !!it.bind,
       });
     }
     // documents chosen from the shop's library — the server fills in the real
