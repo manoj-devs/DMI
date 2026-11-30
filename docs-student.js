@@ -14,11 +14,15 @@
 
   const DRAFT = "dmi_picks";
 
+  function canColour(p) { return p.color_price != null || !!p.color_ok; }
   function price(p) {
     if (!settings) return 0;
-    const color = p.color && p.color_ok;
-    if (p.fixed_price != null) return Math.round(Number(p.fixed_price) * p.copies * 100) / 100;
-    return Math.round(p.pages * p.copies * window.KG.rateFor(settings, color, p.double) * 100) / 100;
+    const color = p.color && canColour(p);
+    if (p.fixed_price != null) {
+      const per = color && p.color_price != null ? p.color_price : p.fixed_price;
+      return Math.round(Number(per) * p.copies * 100) / 100;
+    }
+    return Math.round((p.pages || 1) * p.copies * window.KG.rateFor(settings, color, p.double) * 100) / 100;
   }
 
   async function init(opts) {
@@ -27,7 +31,7 @@
     started = true;
     const { data, error } = await sb
       .from("catalog_docs")
-      .select("id,year,subject,name,pages,color_ok,fixed_price")
+      .select("id,year,subject,name,pages,color_ok,fixed_price,color_price")
       .eq("active", true)
       .order("year").order("subject").order("sort").order("name");
     if (error) { started = false; return; }     // RLS/offline — just hide the feature
@@ -42,7 +46,7 @@
   function total() { return Math.round(picks.reduce((a, p) => a + price(p), 0) * 100) / 100; }
   function payload() {
     return picks.map((p) => ({ catalog_id: p.catalog_id, copies: p.copies,
-      color: !!(p.color && p.color_ok), double: !!(p.double && !(p.color && p.color_ok)) }));
+      color: !!(p.color && canColour(p)), double: !!(p.double && !(p.color && canColour(p))) }));
   }
 
   function save() {
@@ -64,9 +68,9 @@
 
   function mkPick(d, opt) {
     return { catalog_id: d.id, name: d.name, year: d.year, subject: d.subject,
-      pages: d.pages, color_ok: d.color_ok, fixed_price: d.fixed_price,
+      pages: d.pages, color_ok: d.color_ok, fixed_price: d.fixed_price, color_price: d.color_price,
       copies: Math.min(100, Math.max(1, (opt && opt.copies) || 1)),
-      color: !!(opt && opt.color) && d.color_ok,
+      color: !!(opt && opt.color) && (d.color_price != null || d.color_ok),
       double: !!(opt && opt.double) };
   }
 
@@ -90,9 +94,11 @@
     const docs = catalog.filter((c) => c.year === curYear && c.subject === curSub);
     $("#catDocs").innerHTML = docs.map((d) => {
       const on = picks.some((p) => p.catalog_id === d.id);
-      const tag = d.fixed_price != null ? `₹${Number(d.fixed_price).toFixed(2)}/copy` : `${d.pages} pg`;
+      const tag = d.fixed_price != null
+        ? `₹${Number(d.fixed_price).toFixed(2)}/copy${d.color_price != null ? ` · colour ₹${Number(d.color_price).toFixed(2)}` : ""}`
+        : `${d.pages} pg`;
       return `<div class="cat-doc">
-        <div class="cat-doc-main"><b>${esc(d.name)}</b><small class="muted">${d.pages} page${d.pages > 1 ? "s" : ""}${d.color_ok ? "" : " · B/W only"} · ${tag}</small></div>
+        <div class="cat-doc-main"><b>${esc(d.name)}</b><small class="muted">${tag}</small></div>
         <button type="button" class="btn small ${on ? "" : "primary"}" data-add="${d.id}">${on ? "✓ Added" : "+ Add"}</button>
       </div>`;
     }).join("");
@@ -105,12 +111,13 @@
     if (!box) return;
     if (!picks.length) { box.innerHTML = ""; return; }
     box.innerHTML = `<div class="picked-head">Documents you chose</div>` + picks.map((p) => {
-      const colourBtns = p.color_ok ? `
+      const colourBtns = canColour(p) ? `
         <div class="seg" data-f="color">
           <button type="button" class="${!p.color ? "on" : ""}" data-v="0">B/W</button>
           <button type="button" class="${p.color ? "on" : ""}" data-v="1">Colour</button>
         </div>` : "";
-      const sideBtns = p.color && p.color_ok ? "" : `
+      // sides only apply to legacy page-counted docs, not priced items
+      const sideBtns = p.fixed_price != null || (p.color && canColour(p)) ? "" : `
         <div class="seg" data-f="double">
           <button type="button" class="${!p.double ? "on" : ""}" data-v="0">1 side</button>
           <button type="button" class="${p.double ? "on" : ""}" data-v="1">2 sides</button>
@@ -118,7 +125,7 @@
       return `<div class="file picked" data-pid="${p.catalog_id}">
         <div class="file-top">
           <div class="fname-wrap"><b class="fname">${esc(p.name)}</b>
-            <small class="muted">${esc(p.year)} · ${esc(p.subject)} · ${p.pages} page${p.pages > 1 ? "s" : ""}</small></div>
+            <small class="muted">${esc(p.year)} · ${esc(p.subject)}</small></div>
           <button type="button" class="xbtn" data-rm="${p.catalog_id}" aria-label="Remove">✕</button>
         </div>
         <div class="file-opts">
@@ -166,7 +173,7 @@
       else if (seg) {
         const f = seg.parentElement.dataset.f;
         p[f] = seg.dataset.v === "1";
-        if (p.color && p.color_ok) p.double = false;   // colour is single-side only
+        if (p.color && canColour(p)) p.double = false;   // colour is single-side only
       } else return;
       save(); render(); onChange();
     });

@@ -7,6 +7,7 @@ const KIND_LABEL = { pdf: "PDF", image: "IMG", docx: "DOCX", doc: "DOC" };
 // must NEVER be deleted when an order finishes.
 const bucketOf = (f) => (f && f.catalog_id ? "catalog" : "prints");
 const uploadPaths = (files) => (files || []).filter((f) => f.path && !f.catalog_id).map((f) => f.path);
+const printable = (o) => (o.files || []).filter((f) => f.path);   // files that actually exist (not priced items)
 // catalog documents are PDFs but their stored name has no extension — add .pdf so
 // the downloaded file opens correctly
 const catName = (f) => (f.catalog_id && !/\.[a-z0-9]{2,4}$/i.test(f.name) ? f.name + ".pdf" : f.name);
@@ -238,7 +239,7 @@ function openVerify(o) {
   let pref = "1";
   try { pref = localStorage.getItem("kg_open_job") ?? "1"; } catch (e) { /* ignore */ }
   $("#verOpenJob").checked = pref === "1";
-  const many = o.files.length > 1 && !o.files_deleted;
+  const many = printable(o).length > 1 && !o.files_deleted;
   $("#verOpenJob").closest("label").hidden = !many;
   $("#verOneFile").hidden = many;
   $("#verifyModal").hidden = false;
@@ -251,7 +252,7 @@ async function confirmVerify() {
   // save "accepted", then load each document into its window.
   const wantDocs = o.files.length > 1 && $("#verOpenJob").checked && !o.files_deleted;
   const wins = wantDocs ? openDocWindows(o) : [];
-  const saved = await setStatus(o, { status: "queued" }, o.files.length > 1 ? `${o.token} accepted — student notified` : `${o.token} accepted — tap ⬇ Download on the card`);
+  const saved = await setStatus(o, { status: "queued" }, printable(o).length > 1 ? `${o.token} accepted — student notified` : `${o.token} accepted — tap ⬇ Download on the card`);
   if (!wantDocs) return;
   if (!saved) { wins.forEach((w) => w && w.close()); return; }
   loadDocWindows(o, wins);
@@ -262,17 +263,20 @@ function viewUrl(o, i) {
 }
 // opens empty windows synchronously (must run inside the tap)
 function openDocWindows(o) {
-  return o.files.map((f, i) => {
+  const wins = [];
+  o.files.forEach((f, i) => {
+    if (!f.path) return;   // priced items have no file to open
     const w = window.open("", `kgdoc-${o.id}-${i}`);
     if (w) { try { w.document.write(`<p style="font:16px system-ui;padding:24px">Opening ${o.token} · file ${i + 1}…</p>`); } catch (e) { /* ignore */ } }
-    return w;
+    wins.push(w);
   });
+  return wins;
 }
 // Direct links to the files: PDFs and photos open in the browser's own viewer
 // (instant), Word files download straight away.
 async function directUrls(o) {
   const out = [];
-  for (let i = 0; i < o.files.length; i++) out.push(await fileUrl(o, i));
+  for (let i = 0; i < o.files.length; i++) if (o.files[i].path) out.push(await fileUrl(o, i));
   return out;
 }
 // PDF → Chrome's own PDF viewer (has download + print)
@@ -287,7 +291,7 @@ async function fileUrl(o, i) {
     const [view, dl] = await Promise.all([signedUrl(bkt, f.path), signedUrl(bkt, f.path, name)]);
     const info = `${f.name} · file ${i + 1} of ${o.files.length} · ${f.range ? `PAGES ${f.range} · ` : ""}${f.pages}p × ${f.copies} · ${f.color ? "COLOUR" : "B/W"} · ${f.double ? "both sides" : "single side"}`;
     const hash = new URLSearchParams({ u: view, d: dl, t: o.token, n: f.name, i: info }).toString();
-    return new URL("img.html?v=20261130c", location.href).href + "#" + hash;
+    return new URL("img.html?v=20261130d", location.href).href + "#" + hash;
   }
   return signedUrl(bkt, f.path);
 }
@@ -321,6 +325,7 @@ async function zipAllDocs(o, btn) {
     const folder = (o.token || "order").replace(/[\\/:*?"<>|\s]+/g, "_");
     for (let i = 0; i < o.files.length; i++) {
       const f = o.files[i];
+      if (!f.path) continue;   // priced items have no file
       if (btn) btn.textContent = `Zipping ${i + 1}/${o.files.length}…`;
       const url = await signedUrl(bucketOf(f), f.path);
       const res = await fetch(url);
@@ -683,18 +688,25 @@ function cardHTML(o) {
       : f.pages_source === "manual" ? `<small class="warn">⚠ pages typed by student — check</small>`
       : f.pages_source === "estimate" ? `<small class="warn">⚠ Word page count estimated — check</small>`
       : f.pages_source === "word" ? `<small class="muted">Word's own page count</small>` : "";
+    const isItem = isCat && !f.path;   // priced library item: no file to print, just hand it over
+    const detail = isItem
+      ? `<b>× ${f.copies}</b> · ${f.color ? "<b>COLOUR</b>" : "B/W"} · ${rupees(f.price)}`
+      : `${f.range ? `<b class="range-tag">PRINT ONLY pages ${esc(f.range)}</b><br>` : ""}<b>${f.pages}p × ${f.copies}</b> · ${f.color ? "<b>COLOUR</b>" : "B/W"} · ${f.double ? "2-side" : "1-side"} · ${rupees(f.price)}${f.bind_amt > 0 ? ` · <b>${f.bind_type === "spiral" ? "🌀 Spiral" : "📘 Soft bind"} ${rupees(f.bind_amt)}</b>` : ""}`;
+    const buttons = isItem ? ""
+      : o.files_deleted ? `<small class="muted">deleted</small>`
+      : `<span class="fbtns"><button class="btn small primary" data-act="dl" data-i="${i}">⬇ Download</button><button class="btn small" data-act="open" data-i="${i}" title="View / print">👁</button></span>`;
     return `<div class="ofile">
-      <span class="ficon ${isCat ? "pdf" : esc(f.kind)}">${isCat ? "PDF" : (KIND_LABEL[f.kind] || "FILE")}</span>
+      <span class="ficon ${isCat ? "pdf" : esc(f.kind)}">${isItem ? "ITEM" : isCat ? "PDF" : (KIND_LABEL[f.kind] || "FILE")}</span>
       <div class="meta"><div title="${esc(f.name)}">${esc(f.name)}</div>
-        <small>${f.range ? `<b class="range-tag">PRINT ONLY pages ${esc(f.range)}</b><br>` : ""}<b>${f.pages}p × ${f.copies}</b> · ${f.color ? "<b>COLOUR</b>" : "B/W"} · ${f.double ? "2-side" : "1-side"} · ${rupees(f.price)}${f.bind_amt > 0 ? ` · <b>${f.bind_type === "spiral" ? "🌀 Spiral" : "📘 Soft bind"} ${rupees(f.bind_amt)}</b>` : ""}</small>${flag ? "<br>" + flag : ""}</div>
-      ${o.files_deleted ? `<small class="muted">deleted</small>` : `<span class="fbtns"><button class="btn small primary" data-act="dl" data-i="${i}">⬇ Download</button><button class="btn small" data-act="open" data-i="${i}" title="View / print">👁</button></span>`}
+        <small>${detail}</small>${flag ? "<br>" + flag : ""}</div>
+      ${buttons}
     </div>`;
   }).join("");
 
   const actions = {
-    payment_review: `${o.files.length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${o.files.length} docs</button><button class="btn" data-act="zip">🗜 Folder (ZIP)</button>` : ""}<button class="btn ok" data-act="verify">✓ Payment received</button><button class="btn bad" data-act="reject">✕ Reject</button>`,
-    queued: `${o.files.length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${o.files.length} docs</button><button class="btn" data-act="zip">🗜 Folder (ZIP)</button>` : ""}<button class="btn primary" data-act="ready">🖨 Printed — mark ready</button><button class="btn small ghost" data-act="back">↺</button>`,
-    ready: `<button class="btn dark" data-act="collected">✓ Collected</button>${o.files.length > 1 && !o.files_deleted ? `<button class="btn small" data-act="job" title="Open all documents">📂</button><button class="btn small" data-act="zip" title="Download all as a folder (ZIP)">🗜</button>` : ""}${o.phone ? `<a class="btn small" href="${waLink(o)}" target="_blank" rel="noopener">WhatsApp ready</a>` : ""}<button class="btn small ghost" data-act="back">↺</button>`,
+    payment_review: `${printable(o).length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${printable(o).length} docs</button><button class="btn" data-act="zip">🗜 Folder (ZIP)</button>` : ""}<button class="btn ok" data-act="verify">✓ Payment received</button><button class="btn bad" data-act="reject">✕ Reject</button>`,
+    queued: `${printable(o).length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${printable(o).length} docs</button><button class="btn" data-act="zip">🗜 Folder (ZIP)</button>` : ""}<button class="btn primary" data-act="ready">🖨 Printed — mark ready</button><button class="btn small ghost" data-act="back">↺</button>`,
+    ready: `<button class="btn dark" data-act="collected">✓ Collected</button>${printable(o).length > 1 && !o.files_deleted ? `<button class="btn small" data-act="job" title="Open all documents">📂</button><button class="btn small" data-act="zip" title="Download all as a folder (ZIP)">🗜</button>` : ""}${o.phone ? `<a class="btn small" href="${waLink(o)}" target="_blank" rel="noopener">WhatsApp ready</a>` : ""}<button class="btn small ghost" data-act="back">↺</button>`,
     collected: `<button class="btn small ghost" data-act="back">↺ Move back</button>`,
     rejected: `<button class="btn small ghost" data-act="back">↺ Move back to verify</button>`,
   }[o.status];

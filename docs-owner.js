@@ -8,15 +8,9 @@
   let docs = null;          // cached catalog rows
   let loaded = false;
   let editing = null;       // row being edited, or null when adding
-  let pickedFile = null;    // File chosen in the modal
-  let pickedPages = 0;      // its page count
   let q = "";
   let wired = false;
 
-  if (window.pdfjsLib) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  }
 
   async function load() {
     const { data, error } = await sb
@@ -69,15 +63,15 @@
   }
 
   function docRow(d) {
-    const price = d.fixed_price != null
-      ? `₹${Number(d.fixed_price).toFixed(2)}/copy`
-      : "per page";
-    const colour = d.color_ok ? "" : `<span class="chip">B/W only</span>`;
+    const price = d.fixed_price != null ? `₹${Number(d.fixed_price).toFixed(2)}/copy` : "per page";
+    const colour = d.color_price != null
+      ? `<span class="chip">Colour ₹${Number(d.color_price).toFixed(2)}</span>`
+      : `<span class="chip">B/W only</span>`;
     const off = d.active ? "" : `<span class="chip bad">hidden</span>`;
     return `<div class="doc-item${d.active ? "" : " off"}">
       <div class="doc-main">
         <b>${esc(d.name)}</b>
-        <small class="muted">${d.pages} page${d.pages > 1 ? "s" : ""} · ${price}</small>
+        <small class="muted">${price}</small>
       </div>
       <div class="doc-tags">${colour}${off}</div>
       <div class="doc-acts">
@@ -99,53 +93,20 @@
   // ---------------- modal ----------------
   function openModal(row) {
     editing = row || null;
-    pickedFile = null;
-    pickedPages = row ? row.pages : 0;
     const f = $("#docForm");
     f.reset();
     $("#docModalTitle").textContent = row ? "Edit document" : "Add document";
     $("#docSave").textContent = row ? "Save changes" : "Save document";
-    $("#docFileLabel").innerHTML = row
-      ? "Replace PDF <small class='muted'>(optional — leave empty to keep the current file)</small>"
-      : "PDF file";
-    $("#docFile").required = !row;
     if (row) {
       f.year.value = row.year;
       f.subject.value = row.subject;
       f.name.value = row.name;
-      f.color_ok.checked = !!row.color_ok;
-      f.fixed_price.value = row.fixed_price != null ? row.fixed_price : "";
-      $("#docPageInfo").textContent = `Current file: ${row.pages} page${row.pages > 1 ? "s" : ""}.`;
-    } else {
-      $("#docPageInfo").textContent = "";
+      f.price.value = row.fixed_price != null ? row.fixed_price : "";
+      f.color_price.value = row.color_price != null ? row.color_price : "";
     }
     $("#docModal").hidden = false;
   }
   function closeModal() { $("#docModal").hidden = true; }
-
-  async function onFilePick(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
-      toast("Please choose a PDF file.", "bad");
-      e.target.value = ""; return;
-    }
-    $("#docPageInfo").textContent = "Reading pages…";
-    try {
-      const buf = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-      pickedPages = pdf.numPages;
-      pickedFile = file;
-      $("#docPageInfo").textContent = `${pickedPages} page${pickedPages > 1 ? "s" : ""} found.`;
-      const nm = $("#docForm").name;
-      if (!nm.value) nm.value = file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
-    } catch (err) {
-      pickedFile = null; pickedPages = 0;
-      $("#docPageInfo").textContent = "";
-      toast("Couldn't read that PDF. Try re-saving it as PDF.", "bad");
-      e.target.value = "";
-    }
-  }
 
   async function onSave(e) {
     e.preventDefault();
@@ -153,42 +114,24 @@
     const year = f.year.value.trim();
     const subject = f.subject.value.trim();
     const name = f.name.value.trim();
-    const color_ok = f.color_ok.checked;
-    const fixedRaw = f.fixed_price.value.trim();
-    const fixed_price = fixedRaw === "" ? null : Math.max(0, Number(fixedRaw));
+    const priceRaw = f.price.value.trim();
+    const colourRaw = f.color_price.value.trim();
+    const fixed_price = priceRaw === "" ? null : Math.max(0, Number(priceRaw));
+    const color_price = colourRaw === "" ? null : Math.max(0, Number(colourRaw));
     if (!year || !subject || !name) { toast("Fill year, subject and name.", "bad"); return; }
-    if (!editing && !pickedFile) { toast("Choose a PDF file.", "bad"); return; }
-    if (fixedRaw !== "" && !(fixed_price >= 0)) { toast("Fixed price must be a number.", "bad"); return; }
+    if (!(fixed_price >= 0)) { toast("Enter the price.", "bad"); return; }
+    if (colourRaw !== "" && !(color_price >= 0)) { toast("Colour price must be a number.", "bad"); return; }
 
     const btn = $("#docSave");
     btn.disabled = true; const label = btn.textContent; btn.textContent = "Saving…";
+    const patch = { year, subject, name, fixed_price, color_price, color_ok: color_price != null, pages: null, file_path: null };
     try {
-      let file_path = editing ? editing.file_path : null;
-      let pages = editing ? editing.pages : 0;
-
-      if (pickedFile) {
-        const newPath = `${crypto.randomUUID()}.pdf`;
-        const { error: upErr } = await sb.storage.from("catalog")
-          .upload(newPath, pickedFile, { contentType: "application/pdf", upsert: false });
-        if (upErr) throw upErr;
-        // replacing: remove the old file after the new one is safely up
-        if (editing && editing.file_path) {
-          sb.storage.from("catalog").remove([editing.file_path]);
-        }
-        file_path = newPath;
-        pages = pickedPages;
-      }
-
       if (editing) {
-        const { data, error } = await sb.from("catalog_docs")
-          .update({ year, subject, name, color_ok, fixed_price, pages, file_path })
-          .eq("id", editing.id).select().single();
+        const { data, error } = await sb.from("catalog_docs").update(patch).eq("id", editing.id).select().single();
         if (error) throw error;
         replaceRow(data);
       } else {
-        const { data, error } = await sb.from("catalog_docs")
-          .insert({ year, subject, name, color_ok, fixed_price, pages, file_path })
-          .select().single();
+        const { data, error } = await sb.from("catalog_docs").insert(patch).select().single();
         if (error) throw error;
         docs.push(data);
       }
@@ -219,7 +162,7 @@
   async function del(id) {
     const d = docs.find((x) => x.id === id);
     if (!d) return;
-    if (!confirm(`Delete "${d.name}" permanently?\n\nTip: "Hide" keeps it for past orders but stops students seeing it. Delete removes the file for good.`))
+    if (!confirm(`Delete "${d.name}" permanently?\n\nTip: "Hide" keeps it for past orders but stops students seeing it. Delete removes it for good.`))
       return;
     if (d.file_path) await sb.storage.from("catalog").remove([d.file_path]);
     const { error } = await sb.from("catalog_docs").delete().eq("id", id);
@@ -234,7 +177,6 @@
     $("#docAddBtn").onclick = () => openModal(null);
     $("#docCancel").onclick = closeModal;
     $("#docModal").onclick = (e) => { if (e.target.id === "docModal") closeModal(); };
-    $("#docFile").onchange = onFilePick;
     $("#docForm").onsubmit = onSave;
     $("#docSearch").oninput = (e) => { q = e.target.value.trim().toLowerCase(); paint(); };
     $("#docsList").addEventListener("click", (e) => {
