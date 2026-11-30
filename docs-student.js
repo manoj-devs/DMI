@@ -14,8 +14,9 @@
 
   const DRAFT = "dmi_picks";
 
-  function canColour(p) { return !!p.color_ok; }
   function colourExtra() { return settings ? Number(settings.color_extra || 0) : 0; }
+  // colour is offered only when the owner has set a shop colour amount AND this doc allows it
+  function canColour(p) { return !!p.color_ok && colourExtra() > 0; }
   function price(p) {
     if (!settings) return 0;
     const color = p.color && canColour(p);
