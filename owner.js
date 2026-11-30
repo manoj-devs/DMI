@@ -203,7 +203,7 @@ function renderOpen() {
 }
 function openSettings() {
   const f = $("#settingsForm");
-  ["shop_name", "upi_id", "payee_name", "bw_single", "bw_double", "color_single", "color_double", "bind_price", "spiral_price", "notice"].forEach((k) => (f.elements[k].value = settings[k] ?? ""));
+  ["shop_name", "upi_id", "payee_name", "bw_single", "bw_double", "color_single", "color_double", "bind_price", "spiral_price", "color_extra", "notice"].forEach((k) => (f.elements[k].value = settings[k] ?? ""));
 
   $("#settingsModal").hidden = false;
   loadBlocked();
@@ -291,7 +291,7 @@ async function fileUrl(o, i) {
     const [view, dl] = await Promise.all([signedUrl(bkt, f.path), signedUrl(bkt, f.path, name)]);
     const info = `${f.name} · file ${i + 1} of ${o.files.length} · ${f.range ? `PAGES ${f.range} · ` : ""}${f.pages}p × ${f.copies} · ${f.color ? "COLOUR" : "B/W"} · ${f.double ? "both sides" : "single side"}`;
     const hash = new URLSearchParams({ u: view, d: dl, t: o.token, n: f.name, i: info }).toString();
-    return new URL("img.html?v=20261130d", location.href).href + "#" + hash;
+    return new URL("img.html?v=20261130e", location.href).href + "#" + hash;
   }
   return signedUrl(bkt, f.path);
 }
@@ -563,6 +563,7 @@ async function saveSettings(e) {
     color_single: +f.color_single.value, color_double: +f.color_single.value, // colour is 1-side only
     bind_price: Math.max(0, +f.bind_price.value || 0),
     spiral_price: Math.max(0, +f.spiral_price.value || 0),
+    color_extra: Math.max(0, +f.color_extra.value || 0),
     notice: f.notice.value.trim(),
   };
 

@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261130d">
-  <link rel="stylesheet" href="owner.css?v=20261130d">
+  <link rel="stylesheet" href="styles.css?v=20261130e">
+  <link rel="stylesheet" href="owner.css?v=20261130e">
 </head>
 <body>
   <header class="topbar">
@@ -102,12 +102,11 @@
       </div>
       <label class="field"><span>Document name (what students see)</span>
         <input name="name" maxlength="80" placeholder="e.g. Unit 1 Notes" required></label>
-      <div class="grid2">
-        <label class="field"><span>Price ₹ per copy</span>
-          <input name="price" type="number" step="0.5" min="0" placeholder="e.g. 20" required></label>
-        <label class="field"><span>Colour price ₹ <small class="muted">(blank = B/W only)</small></span>
-          <input name="color_price" type="number" step="0.5" min="0" placeholder="leave blank if no colour"></label>
-      </div>
+      <label class="field"><span>Price ₹ per copy (B/W)</span>
+        <input name="price" type="number" step="0.5" min="0" placeholder="e.g. 20" required></label>
+      <label class="override" style="background:#f1efe8">
+        <input type="checkbox" name="color_ok" checked>
+        <span><b>Allow colour</b> for this document <small class="muted">(colour adds the shop-wide extra set in ⚙ Settings)</small></span></label>
       <datalist id="docYearList"></datalist>
       <datalist id="docSubjectList"></datalist>
       <div class="row" style="justify-content:flex-end;margin-top:8px">
@@ -251,6 +250,7 @@
         <label class="field"><span>Soft binding ₹</span><input type="number" name="bind_price" step="1" min="0" placeholder="e.g. 15"></label>
         <label class="field"><span>Spiral binding ₹</span><input type="number" name="spiral_price" step="1" min="0" placeholder="e.g. 30"></label>
       </div>
+      <label class="field"><span>Library colour extra ₹ per copy <small class="muted">(added when a student picks colour for a library document)</small></span><input type="number" name="color_extra" step="0.5" min="0" placeholder="e.g. 10"></label>
       <label class="field"><span>Notice for students (optional)</span><input type="text" name="notice" maxlength="200" placeholder="e.g. Shop closes at 9 PM today"></label>
       <div class="row" style="justify-content:flex-end">
         <button type="button" class="btn" id="settingsCancel">Cancel</button>
@@ -269,9 +269,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
-  <script src="config.js?v=20261130d"></script>
-  <script src="common.js?v=20261130d"></script>
-  <script src="owner.js?v=20261130d"></script>
-  <script src="docs-owner.js?v=20261130d"></script>
+  <script src="config.js?v=20261130e"></script>
+  <script src="common.js?v=20261130e"></script>
+  <script src="owner.js?v=20261130e"></script>
+  <script src="docs-owner.js?v=20261130e"></script>
 </body>
 </html>

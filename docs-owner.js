@@ -64,9 +64,7 @@
 
   function docRow(d) {
     const price = d.fixed_price != null ? `₹${Number(d.fixed_price).toFixed(2)}/copy` : "per page";
-    const colour = d.color_price != null
-      ? `<span class="chip">Colour ₹${Number(d.color_price).toFixed(2)}</span>`
-      : `<span class="chip">B/W only</span>`;
+    const colour = d.color_ok ? `<span class="chip">colour ok</span>` : `<span class="chip">B/W only</span>`;
     const off = d.active ? "" : `<span class="chip bad">hidden</span>`;
     return `<div class="doc-item${d.active ? "" : " off"}">
       <div class="doc-main">
@@ -102,7 +100,7 @@
       f.subject.value = row.subject;
       f.name.value = row.name;
       f.price.value = row.fixed_price != null ? row.fixed_price : "";
-      f.color_price.value = row.color_price != null ? row.color_price : "";
+      f.color_ok.checked = row.color_ok !== false;
     }
     $("#docModal").hidden = false;
   }
@@ -115,16 +113,14 @@
     const subject = f.subject.value.trim();
     const name = f.name.value.trim();
     const priceRaw = f.price.value.trim();
-    const colourRaw = f.color_price.value.trim();
     const fixed_price = priceRaw === "" ? null : Math.max(0, Number(priceRaw));
-    const color_price = colourRaw === "" ? null : Math.max(0, Number(colourRaw));
+    const color_ok = f.color_ok.checked;
     if (!year || !subject || !name) { toast("Fill year, subject and name.", "bad"); return; }
     if (!(fixed_price >= 0)) { toast("Enter the price.", "bad"); return; }
-    if (colourRaw !== "" && !(color_price >= 0)) { toast("Colour price must be a number.", "bad"); return; }
 
     const btn = $("#docSave");
     btn.disabled = true; const label = btn.textContent; btn.textContent = "Saving…";
-    const patch = { year, subject, name, fixed_price, color_price, color_ok: color_price != null, pages: null, file_path: null };
+    const patch = { year, subject, name, fixed_price, color_ok, color_price: null, pages: null, file_path: null };
     try {
       if (editing) {
         const { data, error } = await sb.from("catalog_docs").update(patch).eq("id", editing.id).select().single();

@@ -14,13 +14,14 @@
 
   const DRAFT = "dmi_picks";
 
-  function canColour(p) { return p.color_price != null || !!p.color_ok; }
+  function canColour(p) { return !!p.color_ok; }
+  function colourExtra() { return settings ? Number(settings.color_extra || 0) : 0; }
   function price(p) {
     if (!settings) return 0;
     const color = p.color && canColour(p);
     if (p.fixed_price != null) {
-      const per = color && p.color_price != null ? p.color_price : p.fixed_price;
-      return Math.round(Number(per) * p.copies * 100) / 100;
+      const per = Number(p.fixed_price) + (color ? colourExtra() : 0);
+      return Math.round(per * p.copies * 100) / 100;
     }
     return Math.round((p.pages || 1) * p.copies * window.KG.rateFor(settings, color, p.double) * 100) / 100;
   }
@@ -70,7 +71,7 @@
     return { catalog_id: d.id, name: d.name, year: d.year, subject: d.subject,
       pages: d.pages, color_ok: d.color_ok, fixed_price: d.fixed_price, color_price: d.color_price,
       copies: Math.min(100, Math.max(1, (opt && opt.copies) || 1)),
-      color: !!(opt && opt.color) && (d.color_price != null || d.color_ok),
+      color: !!(opt && opt.color) && !!d.color_ok,
       double: !!(opt && opt.double) };
   }
 
@@ -95,7 +96,7 @@
     $("#catDocs").innerHTML = docs.map((d) => {
       const on = picks.some((p) => p.catalog_id === d.id);
       const tag = d.fixed_price != null
-        ? `₹${Number(d.fixed_price).toFixed(2)}/copy${d.color_price != null ? ` · colour ₹${Number(d.color_price).toFixed(2)}` : ""}`
+        ? `₹${Number(d.fixed_price).toFixed(2)}/copy${d.color_ok && colourExtra() ? ` · colour +₹${colourExtra().toFixed(2)}` : ""}`
         : `${d.pages} pg`;
       return `<div class="cat-doc">
         <div class="cat-doc-main"><b>${esc(d.name)}</b><small class="muted">${tag}</small></div>
