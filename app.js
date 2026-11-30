@@ -240,6 +240,7 @@ function render() {
   $("#fReg").value = saved.reg || "";
   $("#fDept").value = saved.dept || "";
   $("#fYear").value = saved.year || "";
+  $("#fPhone").value = saved.phone || "";
 
   checkBlocked();
   loadMyOrders();
@@ -274,6 +275,11 @@ function wireStaticEvents() {
   list.addEventListener("change", (e) => { if (e.target.dataset && e.target.dataset.f === "pages") renderItems(); });
   list.addEventListener("click", onItemClick);
 
+  $("#fPhone").addEventListener("input", (e) => {
+    let d = e.target.value.replace(/\D/g, "");
+    if (d.length > 10 && (d.startsWith("91") || d.startsWith("0"))) d = d.slice(-10);
+    e.target.value = d.slice(0, 10);
+  });
   $("#fUtr").addEventListener("input", (e) => {
     e.target.dataset.auto = "0"; // the student typed it themselves
     e.target.value = e.target.value.replace(/\D/g, "").slice(0, 12);
@@ -1016,6 +1022,7 @@ async function submitOrder(e) {
   const regNo = $("#fReg").value.trim();
   const dept = $("#fDept").value.trim();
   const year = $("#fYear").value;
+  const phone = $("#fPhone").value.trim();   // optional
   const utr = $("#fUtr").value.trim();
   const shot = shotFile;
   const notes = $("#fNotes").value.trim();
@@ -1024,6 +1031,7 @@ async function submitOrder(e) {
   if (!regNo) return fail("Enter your register number", "#fReg");
   if (!dept) return fail("Enter your department", "#fDept");
   if (!year) return fail("Select your year", "#fYear");
+  if (!/^[6-9]\d{9}$/.test(phone)) return fail("Enter a valid 10-digit WhatsApp number", "#fPhone");
   const nPick = window.DocsPick ? DocsPick.count() : 0;
   if (!items.length && !nPick) return fail("Add at least one file, or choose a document from the college library");
   if (items.length + nPick > 20) return fail("One order can have at most 20 items. Please split into two orders.");
@@ -1037,7 +1045,7 @@ async function submitOrder(e) {
   if (!shot.type.startsWith("image/")) return fail("Screenshot must be an image", "#fShot");
   if (shot.size > MAX_SHOT) return fail("Screenshot is too big (max 8 MB)", "#fShot");
 
-  localStorageSet("kg_details", JSON.stringify({ name, reg: regNo, dept, year }));
+  localStorageSet("kg_details", JSON.stringify({ name, reg: regNo, dept, year, phone }));
   KG.unlockAudio();
 
   if (blocked) return fail("Your account is blocked because of fake payments. Please talk to the shop owner.");
@@ -1141,7 +1149,7 @@ async function submitOrder(e) {
 
     setBusy("Getting your token…");
     const { data: order, error: insErr } = await sb.from("orders").insert({
-      student_name: name, reg_no: regNo, dept, year, files, notes, utr: utrToSave,
+      student_name: name, reg_no: regNo, dept, year, phone, files, notes, utr: utrToSave,
       ...(payKey ? { pay_key: payKey } : {}),
       screenshot_path: shotPath, screenshot_sha256: sha,
       paise: effectivePaise(), student_check: studentCheck,

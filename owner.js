@@ -287,7 +287,7 @@ async function fileUrl(o, i) {
     const [view, dl] = await Promise.all([signedUrl(bkt, f.path), signedUrl(bkt, f.path, name)]);
     const info = `${f.name} · file ${i + 1} of ${o.files.length} · ${f.range ? `PAGES ${f.range} · ` : ""}${f.pages}p × ${f.copies} · ${f.color ? "COLOUR" : "B/W"} · ${f.double ? "both sides" : "single side"}`;
     const hash = new URLSearchParams({ u: view, d: dl, t: o.token, n: f.name, i: info }).toString();
-    return new URL("img.html?v=20261130a", location.href).href + "#" + hash;
+    return new URL("img.html?v=20261130c", location.href).href + "#" + hash;
   }
   return signedUrl(bkt, f.path);
 }
@@ -660,7 +660,7 @@ function render() {
     ? orders.filter((o) => o.status === "collected" || o.status === "rejected").sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
     : orders.filter((o) => o.status === tab);
   if (query) {
-    list = list.filter((o) => [o.token, o.student_name, o.reg_no, o.dept, o.year, o.utr, o.email].join(" ").toLowerCase().includes(query));
+    list = list.filter((o) => [o.token, o.student_name, o.reg_no, o.dept, o.year, o.phone, o.utr, o.email].join(" ").toLowerCase().includes(query));
   }
 
   const grid = $("#orderGrid");
@@ -694,7 +694,7 @@ function cardHTML(o) {
   const actions = {
     payment_review: `${o.files.length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${o.files.length} docs</button><button class="btn" data-act="zip">🗜 Folder (ZIP)</button>` : ""}<button class="btn ok" data-act="verify">✓ Payment received</button><button class="btn bad" data-act="reject">✕ Reject</button>`,
     queued: `${o.files.length > 1 && !o.files_deleted ? `<button class="btn" data-act="job">📂 Open all ${o.files.length} docs</button><button class="btn" data-act="zip">🗜 Folder (ZIP)</button>` : ""}<button class="btn primary" data-act="ready">🖨 Printed — mark ready</button><button class="btn small ghost" data-act="back">↺</button>`,
-    ready: `<button class="btn dark" data-act="collected">✓ Collected</button>${o.files.length > 1 && !o.files_deleted ? `<button class="btn small" data-act="job" title="Open all documents">📂</button><button class="btn small" data-act="zip" title="Download all as a folder (ZIP)">🗜</button>` : ""}<button class="btn small ghost" data-act="back">↺</button>`,
+    ready: `<button class="btn dark" data-act="collected">✓ Collected</button>${o.files.length > 1 && !o.files_deleted ? `<button class="btn small" data-act="job" title="Open all documents">📂</button><button class="btn small" data-act="zip" title="Download all as a folder (ZIP)">🗜</button>` : ""}${o.phone ? `<a class="btn small" href="${waLink(o)}" target="_blank" rel="noopener">WhatsApp ready</a>` : ""}<button class="btn small ghost" data-act="back">↺</button>`,
     collected: `<button class="btn small ghost" data-act="back">↺ Move back</button>`,
     rejected: `<button class="btn small ghost" data-act="back">↺ Move back to verify</button>`,
   }[o.status];
@@ -704,7 +704,7 @@ function cardHTML(o) {
       <div class="otoken"><b>${esc(o.token)}</b><small>${o.token_day === today ? fmtTime(o.created_at) : fmtDay(o.token_day)}</small></div>
       <div class="who">
         <b>${esc(o.student_name)}</b><br>
-        <small>Reg <b>${esc(o.reg_no)}</b> · ${esc(o.dept)} · ${esc(o.year)}</small><br>
+        <small>Reg <b>${esc(o.reg_no)}</b> · ${esc(o.dept)} · ${esc(o.year)}${o.phone ? ` · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : ""}</small><br>
         <span class="badge st-${o.status}">${STATUS[o.status]}</span>${o.fake ? `<span class="badge fake">FAKE</span>` : ""}${o.bank_verified ? `<span class="badge bank" title="${esc(o.bank_note || "")}">🏦 Bank confirmed</span>` : ""}
       </div>
       <div class="amt">${rupeesExact(o.total)}<br><small class="muted" style="font:400 12px Inter">${pages} pages</small></div>

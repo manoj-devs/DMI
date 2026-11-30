@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261130a">
+  <link rel="stylesheet" href="styles.css?v=20261130c">
 </head>
 <body>
   <header class="topbar">
@@ -75,12 +75,15 @@
               <label class="field"><span>Register No.</span><input type="text" id="fReg" maxlength="30" placeholder="e.g. 192525204" required></label>
               <label class="field"><span>Department</span><input type="text" id="fDept" maxlength="40" placeholder="e.g. AI&amp;ML" required></label>
             </div>
-            <label class="field"><span>Year</span>
-              <select id="fYear" required>
-                <option value="">Select year…</option>
-                <option>1st Year</option><option>2nd Year</option><option>3rd Year</option><option>4th Year</option>
-              </select>
-            </label>
+            <div class="grid2">
+              <label class="field"><span>Year</span>
+                <select id="fYear" required>
+                  <option value="">Select year…</option>
+                  <option>1st Year</option><option>2nd Year</option><option>3rd Year</option><option>4th Year</option>
+                </select>
+              </label>
+              <label class="field"><span>Phone (WhatsApp)</span><input type="tel" id="fPhone" inputmode="numeric" placeholder="10-digit number" autocomplete="tel-national" required></label>
+            </div>
           </div>
 
           <div class="card">
@@ -201,9 +204,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-  <script src="config.js?v=20261130a" defer></script>
-  <script src="common.js?v=20261130a" defer></script>
-  <script src="docs-student.js?v=20261130a" defer></script>
-  <script src="app.js?v=20261130a" defer></script>
+  <script src="config.js?v=20261130c" defer></script>
+  <script src="common.js?v=20261130c" defer></script>
+  <script src="docs-student.js?v=20261130c" defer></script>
+  <script src="app.js?v=20261130c" defer></script>
 </body>
 </html>
