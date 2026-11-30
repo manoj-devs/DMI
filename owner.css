@@ -104,3 +104,7 @@
 .doc-tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .doc-acts { display: flex; gap: 6px; margin-left: auto; }
 @media (max-width: 520px) { .doc-acts { margin-left: 0; width: 100%; } }
+
+/* tap-to-reveal Today's collection */
+.stat.tap { cursor: pointer; user-select: none; }
+.stat.tap:hover { outline: 2px solid var(--line); }
