@@ -8,23 +8,27 @@
   let catalog = [];     // active catalog rows (metadata only)
   let picks = [];       // {catalog_id,name,year,subject,pages,color_ok,fixed_price,copies,color,double}
   let settings = null;
-  let curYear = null, curSub = null;
-  let studentDept = "";  // normalised department the student typed, "" until they enter one
+  let curDept = null, curYear = null, curSub = null;   // current browse selection
+  let studentDept = "";  // normalised dept the student typed — only sets the default view
   let onChange = () => {};
   let started = false;
 
+  const ALL = "__all__";
   const DRAFT = "dmi_picks";
 
   // tolerant match: "AI&ML" = "ai & ml" = "AIML"
   function norm(s) { return (s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
-  // a document with no dept (or "All") is visible to every department
+  // a document with no dept (or "All") belongs to every department
   function docForEveryone(d) {
     const n = norm(d.dept);
     return n === "" || n === "all" || n === "alldepartments";
   }
-  // the catalog this particular student is allowed to see
-  function visibleCatalog() {
-    return catalog.filter((d) => docForEveryone(d) || (studentDept && norm(d.dept) === studentDept));
+  function deptLabel(d) { return docForEveryone(d) ? "All departments" : d.dept.trim(); }
+  // EVERY student can browse EVERY department. dept is only a browse filter here.
+  // "All departments" view shows everything; a specific dept shows its docs + common docs.
+  function inDept(d, dep) {
+    if (dep === ALL) return true;
+    return docForEveryone(d) || deptLabel(d) === dep;
   }
 
   function colourExtra() { return settings ? Number(settings.color_extra || 0) : 0; }
@@ -57,13 +61,16 @@
   }
 
   function setSettings(s) { settings = s; paintPicked(); }
+  // the student's own department only decides which chip is shown FIRST; they can still
+  // tap any other department. Does nothing once they've tapped a department themselves.
   function setDept(d) {
     const n = norm(d);
     if (n === studentDept) return;
     studentDept = n;
-    curYear = null; curSub = null;   // reset browse to the new department's first year/subject
+    if (!userPickedDept) curDept = null;   // let render re-pick the default view
     if (started) render();
   }
+  let userPickedDept = false;
   function count() { return picks.length; }
   function total() { return Math.round(picks.reduce((a, p) => a + price(p), 0) * 100) / 100; }
   function payload() {
@@ -103,28 +110,26 @@
     if (!catalog.length) { card.hidden = true; return; }
     card.hidden = false;
 
-    const mine = visibleCatalog();
-    const hint = $("#catHint"), browse = $("#catBrowse");
-    // not entered a department yet
-    if (!studentDept) {
-      if (hint) { hint.hidden = false; hint.innerHTML = "Enter your <b>department</b> above to see the documents stocked for you."; }
-      if (browse) browse.hidden = true;
-      $("#pickedList").innerHTML = "";
-      return;
+    // ---- Department row: every department is browsable by everyone ----
+    const realDepts = [...new Set(catalog.filter((c) => !docForEveryone(c)).map((c) => deptLabel(c)))].sort();
+    // chips: All departments, then each department. (common docs show inside every dept + All)
+    const deptChips = [ALL, ...realDepts];
+    // default view: the student's own department if the shop stocks it, else "All departments"
+    if (!curDept || !deptChips.includes(curDept)) {
+      curDept = realDepts.find((d) => norm(d) === studentDept) || ALL;
     }
-    // entered, but nothing stocked for them
-    if (!mine.length) {
-      if (hint) { hint.hidden = false; hint.textContent = "No library documents for your department yet."; }
-      if (browse) browse.hidden = true;
-      paintPicked();
-      return;
+    const depEl = $("#catDepts");
+    if (depEl) {
+      depEl.hidden = realDepts.length === 0;   // nothing to choose between — hide the row
+      depEl.innerHTML = deptChips.map((d) =>
+        `<button type="button" class="cat-chip${d === curDept ? " on" : ""}" data-dept="${esc(d)}">${d === ALL ? "All departments" : esc(d)}</button>`).join("");
     }
-    if (hint) hint.hidden = true;
-    if (browse) browse.hidden = false;
 
-    const years = [...new Set(mine.map((c) => c.year))];
+    const scope = catalog.filter((c) => inDept(c, curDept));
+
+    const years = [...new Set(scope.map((c) => c.year))];
     if (!curYear || !years.includes(curYear)) curYear = years[0];
-    const subs = [...new Set(mine.filter((c) => c.year === curYear).map((c) => c.subject))];
+    const subs = [...new Set(scope.filter((c) => c.year === curYear).map((c) => c.subject))];
     if (!curSub || !subs.includes(curSub)) curSub = subs[0];
 
     $("#catYears").innerHTML = years.map((y) =>
@@ -132,7 +137,7 @@
     $("#catSubs").innerHTML = subs.map((s) =>
       `<button type="button" class="cat-chip${s === curSub ? " on" : ""}" data-sub="${esc(s)}">${esc(s)}</button>`).join("");
 
-    const docs = mine.filter((c) => c.year === curYear && c.subject === curSub);
+    const docs = scope.filter((c) => c.year === curYear && c.subject === curSub);
     $("#catDocs").innerHTML = docs.map((d) => {
       const on = picks.some((p) => p.catalog_id === d.id);
       const tag = d.fixed_price != null
@@ -184,6 +189,11 @@
 
   // ---------------- events ----------------
   function wire() {
+    $("#catDepts").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-dept]"); if (!b) return;
+      curDept = b.dataset.dept; userPickedDept = true;
+      curYear = null; curSub = null; render();
+    });
     $("#catYears").addEventListener("click", (e) => {
       const b = e.target.closest("[data-year]"); if (!b) return;
       curYear = b.dataset.year; curSub = null; render();

@@ -254,6 +254,10 @@ code { background: #f1efe8; padding: 1px 5px; border-radius: 5px; font-size: 13p
 .cat-chip { flex: 0 0 auto; border: 1.5px solid var(--line); background: #fff; color: var(--ink);
   border-radius: 999px; padding: 7px 14px; font: 600 13px "Inter", sans-serif; cursor: pointer; white-space: nowrap; }
 .cat-chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.cat-depts { margin-bottom: 2px; }
+.cat-depts[hidden] { display: none; }
+.cat-depts .cat-chip { font-weight: 700; }
+.cat-depts .cat-chip.on { background: var(--primary); border-color: var(--primary); }
 .cat-docs { display: grid; gap: 8px; margin-top: 6px; }
 .cat-doc { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line);
   border-radius: 12px; padding: 10px 12px; background: #fff; }
