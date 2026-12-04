@@ -43,20 +43,26 @@
       }</div>`;
       return;
     }
-    // group Year > Subject
-    const byYear = {};
+    // group Department > Year > Subject
+    const byDept = {};
     rows.forEach((d) => {
-      (byYear[d.year] = byYear[d.year] || {});
-      (byYear[d.year][d.subject] = byYear[d.year][d.subject] || []).push(d);
+      const dep = deptLabel(d);
+      (byDept[dep] = byDept[dep] || {});
+      (byDept[dep][d.year] = byDept[dep][d.year] || {});
+      (byDept[dep][d.year][d.subject] = byDept[dep][d.year][d.subject] || []).push(d);
     });
     let html = "";
-    Object.keys(byYear).sort().forEach((year) => {
-      html += `<h3 class="doc-year">${esc(year)}</h3>`;
-      const subs = byYear[year];
-      Object.keys(subs).sort().forEach((sub) => {
-        html += `<div class="doc-sub"><b>${esc(sub)}</b></div><div class="doc-rows">`;
-        subs[sub].forEach((d) => { html += docRow(d); });
-        html += `</div>`;
+    Object.keys(byDept).sort().forEach((dep) => {
+      html += `<div class="doc-dept">🎓 ${esc(dep)}</div>`;
+      const years = byDept[dep];
+      Object.keys(years).sort().forEach((year) => {
+        html += `<h3 class="doc-year">${esc(year)}</h3>`;
+        const subs = years[year];
+        Object.keys(subs).sort().forEach((sub) => {
+          html += `<div class="doc-sub"><b>${esc(sub)}</b></div><div class="doc-rows">`;
+          subs[sub].forEach((d) => { html += docRow(d); });
+          html += `</div>`;
+        });
       });
     });
     list.innerHTML = html;
@@ -80,10 +86,17 @@
     </div>`;
   }
 
+  function deptLabel(d) {
+    const v = (d.dept || "").trim();
+    return v ? v : "All departments";
+  }
+
   function fillDatalists() {
+    const depts = [...new Set(docs.map((d) => (d.dept || "").trim()).filter(Boolean))].sort();
     const years = [...new Set(docs.map((d) => d.year))].sort();
     const subs = [...new Set(docs.map((d) => d.subject))].sort();
-    const yl = $("#docYearList"), sl = $("#docSubjectList");
+    const dl = $("#docDeptList"), yl = $("#docYearList"), sl = $("#docSubjectList");
+    if (dl) dl.innerHTML = [`<option value="All">`].concat(depts.map((x) => `<option value="${esc(x)}">`)).join("");
     if (yl) yl.innerHTML = years.map((y) => `<option value="${esc(y)}">`).join("");
     if (sl) sl.innerHTML = subs.map((s) => `<option value="${esc(s)}">`).join("");
   }
@@ -96,6 +109,7 @@
     $("#docModalTitle").textContent = row ? "Edit document" : "Add document";
     $("#docSave").textContent = row ? "Save changes" : "Save document";
     if (row) {
+      f.dept.value = (row.dept || "").trim() ? row.dept : "All";
       f.year.value = row.year;
       f.subject.value = row.subject;
       f.name.value = row.name;
@@ -109,18 +123,22 @@
   async function onSave(e) {
     e.preventDefault();
     const f = $("#docForm");
+    let dept = f.dept.value.trim();
+    // "All" / "All departments" / blank  ->  visible to every department (stored null)
+    if (/^all( departments?)?$/i.test(dept)) dept = "";
     const year = f.year.value.trim();
     const subject = f.subject.value.trim();
     const name = f.name.value.trim();
     const priceRaw = f.price.value.trim();
     const fixed_price = priceRaw === "" ? null : Math.max(0, Number(priceRaw));
     const color_ok = f.color_ok.checked;
+    if (!f.dept.value.trim()) { toast("Set the department (type \"All\" for every department).", "bad"); return; }
     if (!year || !subject || !name) { toast("Fill year, subject and name.", "bad"); return; }
     if (!(fixed_price >= 0)) { toast("Enter the price.", "bad"); return; }
 
     const btn = $("#docSave");
     btn.disabled = true; const label = btn.textContent; btn.textContent = "Saving…";
-    const patch = { year, subject, name, fixed_price, color_ok, color_price: null, pages: null, file_path: null };
+    const patch = { dept: dept || null, year, subject, name, fixed_price, color_ok, color_price: null, pages: null, file_path: null };
     try {
       if (editing) {
         const { data, error } = await sb.from("catalog_docs").update(patch).eq("id", editing.id).select().single();

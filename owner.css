@@ -92,7 +92,8 @@
 .badge.bank { background: #e6f0ff; color: #1f3fbf; margin-left: 4px; }
 
 /* ---------- document library ---------- */
-.doc-year { margin: 18px 0 4px; font: 700 16px "Space Grotesk", sans-serif; }
+.doc-dept { margin: 24px 0 2px; padding: 6px 12px; border-radius: 10px; background: var(--primary); color: #fff; font: 800 15px "Space Grotesk", sans-serif; display: inline-block; }
+.doc-year { margin: 12px 0 4px; font: 700 16px "Space Grotesk", sans-serif; }
 .doc-sub { margin: 10px 0 6px; font-size: 13px; color: var(--muted); }
 .doc-rows { display: grid; gap: 8px; margin-bottom: 6px; }
 .doc-item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;

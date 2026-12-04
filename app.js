@@ -245,7 +245,12 @@ function render() {
   checkBlocked();
   loadMyOrders();
   restoreDraft();
-  if (window.DocsPick) DocsPick.init({ onChange: updateTotals });
+  if (window.DocsPick) {
+    DocsPick.init({ onChange: updateTotals });
+    DocsPick.setDept($("#fDept").value);
+    // re-filter the library the moment the student types/changes their department
+    $("#fDept").addEventListener("input", (e) => DocsPick.setDept(e.target.value));
+  }
 }
 
 async function checkBlocked() {

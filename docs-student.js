@@ -9,10 +9,23 @@
   let picks = [];       // {catalog_id,name,year,subject,pages,color_ok,fixed_price,copies,color,double}
   let settings = null;
   let curYear = null, curSub = null;
+  let studentDept = "";  // normalised department the student typed, "" until they enter one
   let onChange = () => {};
   let started = false;
 
   const DRAFT = "dmi_picks";
+
+  // tolerant match: "AI&ML" = "ai & ml" = "AIML"
+  function norm(s) { return (s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  // a document with no dept (or "All") is visible to every department
+  function docForEveryone(d) {
+    const n = norm(d.dept);
+    return n === "" || n === "all" || n === "alldepartments";
+  }
+  // the catalog this particular student is allowed to see
+  function visibleCatalog() {
+    return catalog.filter((d) => docForEveryone(d) || (studentDept && norm(d.dept) === studentDept));
+  }
 
   function colourExtra() { return settings ? Number(settings.color_extra || 0) : 0; }
   // colour is offered only when the owner has set a shop colour amount AND this doc allows it
@@ -33,7 +46,7 @@
     started = true;
     const { data, error } = await sb
       .from("catalog_docs")
-      .select("id,year,subject,name,pages,color_ok,fixed_price,color_price")
+      .select("id,dept,year,subject,name,pages,color_ok,fixed_price,color_price")
       .eq("active", true)
       .order("year").order("subject").order("sort").order("name");
     if (error) { started = false; return; }     // RLS/offline — just hide the feature
@@ -44,6 +57,13 @@
   }
 
   function setSettings(s) { settings = s; paintPicked(); }
+  function setDept(d) {
+    const n = norm(d);
+    if (n === studentDept) return;
+    studentDept = n;
+    curYear = null; curSub = null;   // reset browse to the new department's first year/subject
+    if (started) render();
+  }
   function count() { return picks.length; }
   function total() { return Math.round(picks.reduce((a, p) => a + price(p), 0) * 100) / 100; }
   function payload() {
@@ -83,9 +103,28 @@
     if (!catalog.length) { card.hidden = true; return; }
     card.hidden = false;
 
-    const years = [...new Set(catalog.map((c) => c.year))];
+    const mine = visibleCatalog();
+    const hint = $("#catHint"), browse = $("#catBrowse");
+    // not entered a department yet
+    if (!studentDept) {
+      if (hint) { hint.hidden = false; hint.innerHTML = "Enter your <b>department</b> above to see the documents stocked for you."; }
+      if (browse) browse.hidden = true;
+      $("#pickedList").innerHTML = "";
+      return;
+    }
+    // entered, but nothing stocked for them
+    if (!mine.length) {
+      if (hint) { hint.hidden = false; hint.textContent = "No library documents for your department yet."; }
+      if (browse) browse.hidden = true;
+      paintPicked();
+      return;
+    }
+    if (hint) hint.hidden = true;
+    if (browse) browse.hidden = false;
+
+    const years = [...new Set(mine.map((c) => c.year))];
     if (!curYear || !years.includes(curYear)) curYear = years[0];
-    const subs = [...new Set(catalog.filter((c) => c.year === curYear).map((c) => c.subject))];
+    const subs = [...new Set(mine.filter((c) => c.year === curYear).map((c) => c.subject))];
     if (!curSub || !subs.includes(curSub)) curSub = subs[0];
 
     $("#catYears").innerHTML = years.map((y) =>
@@ -93,7 +132,7 @@
     $("#catSubs").innerHTML = subs.map((s) =>
       `<button type="button" class="cat-chip${s === curSub ? " on" : ""}" data-sub="${esc(s)}">${esc(s)}</button>`).join("");
 
-    const docs = catalog.filter((c) => c.year === curYear && c.subject === curSub);
+    const docs = mine.filter((c) => c.year === curYear && c.subject === curSub);
     $("#catDocs").innerHTML = docs.map((d) => {
       const on = picks.some((p) => p.catalog_id === d.id);
       const tag = d.fixed_price != null
@@ -181,5 +220,5 @@
     });
   }
 
-  window.DocsPick = { init, setSettings, count, total, payload, clear };
+  window.DocsPick = { init, setSettings, setDept, count, total, payload, clear };
 })();
